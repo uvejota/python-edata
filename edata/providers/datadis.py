@@ -130,6 +130,11 @@ def _parse_consumptions(
                 ) + timedelta(hours=raw_hour - 1)
                 if not (start_date <= date_as_dt <= end_date):
                     continue  # skip element if dt is out of range
+                # Datadis may list an hour it has no reading for yet, with a
+                # null consumption. Leave that hour out instead of storing 0:
+                # its day stays incomplete, so a later sync asks for it again.
+                if i["consumptionKWh"] is None:
+                    continue
 
                 # sanitize these values
                 _surplus_kwh = i.get("surplusEnergyKWh", 0)

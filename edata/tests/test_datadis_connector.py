@@ -226,6 +226,48 @@ def test_get_consumption_data_skips_zero_hour(mock_token, mock_get):
 @patch.object(
     DatadisConnector, "_async_get_token", new_callable=AsyncMock, return_value=True
 )
+def test_get_consumption_data_skips_null_consumption(mock_token, mock_get, tmp_path):
+    """An hour with a null consumption is left out, and the others are kept."""
+    response = {
+        "timeCurve": [
+            *CONSUMPTIONS_RESPONSE["timeCurve"],
+            {
+                "date": "2022/10/22",
+                "time": "03:00",
+                "consumptionKWh": None,
+                "surplusEnergyKWh": None,
+                "obtainMethod": "Estimada",
+            },
+        ]
+    }
+    mock_response = MagicMock()
+    mock_response.status = 200
+    mock_response.text = AsyncMock(return_value="text")
+    mock_response.read = _json_body(response)
+    mock_get.return_value.__aenter__.return_value = mock_response
+    connector = DatadisConnector(
+        MOCK_USERNAME, MOCK_PASSWORD, storage_path=str(tmp_path)
+    )
+
+    result = connector.get_consumption_data(
+        "ESXXXXXXXXXXXXXXXXTEST",
+        "2",
+        datetime.datetime(2022, 10, 22, 0, 0, 0),
+        datetime.datetime(2022, 10, 22, 23, 59, 59),
+        "0",
+        5,
+    )
+
+    assert [(x.datetime, x.consumption_kwh) for x in result] == [
+        (datetime.datetime(2022, 10, 22, 0, 0), 0.203),
+        (datetime.datetime(2022, 10, 22, 1, 0), 0.163),
+    ]
+
+
+@patch("aiohttp.ClientSession.get")
+@patch.object(
+    DatadisConnector, "_async_get_token", new_callable=AsyncMock, return_value=True
+)
 def test_get_max_power(mock_token, mock_get, snapshot):
     """Test a successful 'get_max_power' query."""
     mock_response = MagicMock()
